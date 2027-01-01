@@ -71,20 +71,22 @@ class ConstraintAdjacency(Constraint):
         # Check row adjacency hints
         for row in range(size):
             for col in range(size - 1):
-                if hints["row"][row][col] == "1":
-                    if board_copy[row][col] == 0 or board_copy[row][col + 1] == 0:
-                        continue
-                    if abs(board_copy[row][col] - board_copy[row][col + 1]) != 1:
-                        return False
+                if board_copy[row][col] == 0 or board_copy[row][col + 1] == 0:
+                    continue
+                # A dot means consecutive, no dot means not consecutive
+                consecutive = abs(board_copy[row][col] - board_copy[row][col + 1]) == 1
+                if consecutive != (hints["row"][row][col] == "1"):
+                    return False
                         
         # Check column adjacency hints
         for row in range(size - 1):
             for col in range(size):
-                if hints["col"][row][col] == "1":
-                    if board_copy[row][col] == 0 or board_copy[row + 1][col] == 0:
-                        continue
-                    if abs(board_copy[row][col] - board_copy[row + 1][col]) != 1:
-                        return False
+                if board_copy[row][col] == 0 or board_copy[row + 1][col] == 0:
+                    continue
+                # A dot means consecutive, no dot means not consecutive
+                consecutive = abs(board_copy[row][col] - board_copy[row + 1][col]) == 1
+                if consecutive != (hints["col"][row][col] == "1"):
+                    return False
         
         return True
 

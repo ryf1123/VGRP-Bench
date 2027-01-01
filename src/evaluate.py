@@ -131,6 +131,27 @@ def check_perception(thoughts, init_board, game_type):
                 return False
     return True
 
+NUMBER_GAMES = ["sudoku", "coloredsudoku", "futoshiki", "jigsawsudoku", "kakuro", "killersudoku",
+                "oddevensudoku", "renzoku", "skyscraper"]
+
+def check_mine_counts(answer, init_grid):
+    """Check that every revealed fieldexplore number equals the number of mines around it."""
+    size = len(init_grid)
+    for i in range(size):
+        for j in range(size):
+            try:
+                number = int(init_grid[i][j])
+            except (ValueError, TypeError):
+                continue
+            if number < 0:  # hidden cell
+                continue
+            mines = sum(1 for x in range(max(0, i - 1), min(size, i + 2))
+                        for y in range(max(0, j - 1), min(size, j + 2))
+                        if answer[x][y] == 's')
+            if answer[i][j] == 's' or mines != number:
+                return False
+    return True
+
 def check_answer(answer, init_board, game_factory):
     """
     Verify if the model's answer is correct for the given puzzle.
@@ -149,18 +170,20 @@ def check_answer(answer, init_board, game_factory):
     global GRID_SIZE
     
     # replace 0 to 'e' in trees and tents; use a for loop to replace
-    if game_factory.game_name in ["treesandtents", "starbattle", "hitori", "aquarium", "kakurasu"]:
+    if game_factory.game_name in ["treesandtents", "starbattle", "hitori", "aquarium", "kakurasu", "thermometers"]:
         for i in range(len(answer)):
             for j in range(len(answer[i])):
                 if answer[i][j] in [0, '0']:
                     answer[i][j] = 'e'
-    if game_factory.game_name == "oddevensudoku":
-        for i in range(len(answer)):
-            for j in range(len(answer[i])):
-                try:
-                    answer[i][j] = int(answer[i][j])
-                except Exception as e:
-                    return False
+    if game_factory.game_name in NUMBER_GAMES:
+        # The cells are strings here, and the constraints skip 0 as "not filled yet".
+        # Compare numbers as numbers, and reject a board that is not completely filled.
+        try:
+            answer = [[int(cell) for cell in row] for row in answer]
+        except (ValueError, TypeError):
+            return False
+        if any(not 1 <= cell <= GRID_SIZE for row in answer for cell in row):
+            return False
     if game_factory.game_name == "lightup":
         # replace '0' to 'e'
         for i in range(len(answer)):
@@ -207,7 +230,7 @@ def check_answer(answer, init_board, game_factory):
                 except (ValueError, TypeError):
                     # Cell is not a number, continue with other checks
                     pass
-        return True
+        return check_mine_counts(answer, init_grid)
     else:
         for i in range(GRID_SIZE):
             for j in range(GRID_SIZE):
@@ -235,7 +258,7 @@ def check_answer(answer, init_board, game_factory):
         game_state["clues"] = game_factory.clues
     elif game_factory.game_name == "treesandtents":
         game_state["clues"] = game_factory.clues
-    elif game_factory.game_name == "starbattle":
+    elif game_factory.game_name in ["starbattle", "jigsawsudoku"]:
         game_state["regions"] = game_factory.regions
     elif game_factory.game_name == "hitori":
         game_state["numbers"] = game_factory.numbers
@@ -444,6 +467,7 @@ def main():
             game_factory.hints = puzzle_data.get('hints', None)
         elif game_type == "jigsawsudoku":
             init_board = puzzle_data.get('initialization', None)
+            game_factory.regions = puzzle_data.get('regions', None)
         elif game_type == "nonogram":
             init_board = puzzle_data.get('initialization', None)
             game_factory.hints = puzzle_data.get('hints', None)
