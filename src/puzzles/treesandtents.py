@@ -54,60 +54,40 @@ class ConstraintColTents(Constraint):
 
 class ConstraintTentTree(Constraint):
     """
-    Check if:
-    1. Each tent has exactly one adjacent tree (horizontally or vertically)
-    2. Each tree has exactly one adjacent tent (horizontally or vertically) when complete
-    3. Each tree should have exactly one tent or potential tent spot (empty cell) adjacent
+    Check that trees and tents can be paired one to one, each tree with a tent
+    that is horizontally or vertically adjacent to it. A tent may also touch the
+    tree of another pair.
+
+    While the board is incomplete, an empty cell counts as a possible tent.
     """
     def check(self, game_state: Dict[str, Any]) -> bool:
         board = game_state["board"]
         size = len(board)
-        
-        # Keep track of which trees are paired with which tents
-        tree_tent_pairs = {}  # tree position -> tent position
-        
-        # First, check each tent has exactly one adjacent tree
-        for i in range(size):
-            for j in range(size):
-                if board[i][j] == "tt":
-                    adjacent_trees = []
-                    for di, dj in [(-1,0), (1,0), (0,-1), (0,1)]:  # Only orthogonal
-                        ni, nj = i + di, j + dj
-                        if 0 <= ni < size and 0 <= nj < size:
-                            if board[ni][nj] == "tr":
-                                adjacent_trees.append((ni, nj))
-                    # Each tent must have exactly one adjacent tree
-                    if len(adjacent_trees) != 1:
-                        return False
-                    
-                    tree_pos = adjacent_trees[0]
-                    
-                    tree_tent_pairs[tree_pos] = (i, j)
 
-        # Then, check each tree
-        for i in range(size):
-            for j in range(size):
-                if board[i][j] == "tr":
-                    # Count adjacent tents and empty cells
-                    adjacent_tents = 0
-                    adjacent_non_allocated = 0
-                    for di, dj in [(-1,0), (1,0), (0,-1), (0,1)]:
-                        ni, nj = i + di, j + dj
-                        if 0 <= ni < size and 0 <= nj < size:
-                            if board[ni][nj] == "tt":
-                                adjacent_tents += 1
-                            elif board[ni][nj] == 0:
-                                adjacent_non_allocated += 1
+        def neighbours(i, j, values):
+            for di, dj in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+                ni, nj = i + di, j + dj
+                if 0 <= ni < size and 0 <= nj < size and board[ni][nj] in values:
+                    yield ni, nj
 
-                    if adjacent_tents > 1:
-                        return False
-                    if adjacent_tents == 1:
-                        pass
-                    if adjacent_tents == 0:
-                        if adjacent_non_allocated == 0:
-                            return False
+        def can_pair_all(cells, values):
+            """Find a different neighbour for every cell (bipartite matching)."""
+            partner = {}
 
-        return True
+            def assign(cell, seen):
+                for other in neighbours(*cell, values):
+                    if other not in seen:
+                        seen.add(other)
+                        if other not in partner or assign(partner[other], seen):
+                            partner[other] = cell
+                            return True
+                return False
+
+            return all(assign(cell, set()) for cell in cells)
+
+        trees = [(i, j) for i in range(size) for j in range(size) if board[i][j] == "tr"]
+        tents = [(i, j) for i in range(size) for j in range(size) if board[i][j] == "tt"]
+        return can_pair_all(tents, ["tr"]) and can_pair_all(trees, ["tt", 0])
 
 class ConstraintAdjacentTents(Constraint):
     """
